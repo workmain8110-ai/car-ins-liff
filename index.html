@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>車險客戶名冊</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --bg: #F2F6F8;
+      --card: #FFFFFF;
+      --primary: #13293D;
+      --accent: #0F6B57;
+      --accent-soft: #E3F4EE;
+      --danger: #D94848;
+      --danger-soft: #FDECEC;
+      --text: #1E293B;
+      --muted: #64748B;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg); color: var(--text); padding-bottom: 84px;
+    }
+    /* 頂部導覽 */
+    .topbar {
+      position: sticky; top: 0; z-index: 20; background: #fff;
+      padding: 12px 14px 10px; border-bottom: 1px solid var(--border);
+    }
+    .nav-tabs {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+      background: #EDF3F7; padding: 4px; border-radius: 12px;
+    }
+    .nav-tab {
+      border: none; background: transparent; padding: 9px 6px; border-radius: 9px;
+      font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    .nav-tab.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .container { max-width: 640px; margin: 0 auto; padding: 14px; }
+
+    /* 搜尋與篩選 */
+    .search-box {
+      width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px;
+      font-size: 15px; background: #fff; outline: none; margin-bottom: 10px;
+    }
+    .search-box:focus { border-color: var(--accent); }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .chip {
+      flex: 0 0 auto; border: 1px solid var(--border); background: #fff; color: var(--muted);
+      padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* 客戶卡片 */
+    .card {
+      background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); border: 1px solid var(--border);
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+    .client-name { font-size: 17px; font-weight: 700; color: var(--primary); }
+    .plate-tag {
+      display: inline-block; background: #EEF2FF; color: #3730A3; font-weight: 700;
+      font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-left: 6px;
+    }
+    .ins-badge {
+      font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 8px;
+      background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+    }
+    .expiry-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #F8FAFC; padding: 8px 10px; border-radius: 10px; margin-bottom: 10px; font-size: 13px;
+    }
+    .days-badge { font-weight: 700; padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+    .days-urgent { background: var(--danger-soft); color: var(--danger); }
+    .days-ok { background: var(--accent-soft); color: var(--accent); }
+    .days-done { background: #E2E8F0; color: #475569; }
+    .info-grid { font-size: 13.5px; line-height: 1.75; color: #334155; }
+    .info-row { display: flex; gap: 6px; align-items: baseline; }
+    .info-label { color: var(--muted); min-width: 56px; flex-shrink: 0; }
+    .eye-btn {
+      border: 1px solid var(--border); background: #F8FAFC; border-radius: 6px;
+      font-size: 11px; padding: 1px 7px; margin-left: 6px; cursor: pointer; color: var(--primary);
+    }
+    .phone-link { color: var(--accent); font-weight: 600; text-decoration: none; margin-left: 6px; }
+    .card-actions {
+      display: grid; grid-template-columns: 1fr 1fr 0.8fr; gap: 8px;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #F1F5F9;
+    }
+    .btn {
+      border: none; border-radius: 10px; padding: 9px 10px; font-size: 13px;
+      font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-soft { background: #EEF2F6; color: var(--primary); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); }
+
+    /* 傳送提醒頁 */
+    .panel {
+      background: #fff; border-radius: 16px; padding: 16px; border: 1px solid var(--border);
+    }
+    .section-title { font-size: 16px; font-weight: 700; margin: 0 0 10px; color: var(--primary); }
+    .select-input, .text-input, .textarea-input {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 15px; background: #fff; font-family: inherit;
+    }
+    .textarea-input { min-height: 130px; line-height: 1.6; resize: vertical; }
+    .tpl-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .tpl-btn {
+      border: 1px solid var(--border); background: #F8FAFC; color: var(--primary);
+      padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .tpl-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* 表單欄位 */
+    .form-group { margin-bottom: 13px; }
+    .form-label { display: block; font-size: 13.5px; font-weight: 700; margin-bottom: 5px; color: var(--primary); }
+    .radio-group { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; }
+    .radio-pill {
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 6px;
+      text-align: center; font-size: 14px; font-weight: 600; cursor: pointer; background: #F8FAFC;
+    }
+    .radio-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .date-row { display: flex; gap: 8px; align-items: center; }
+    .plus-year-btn {
+      white-space: nowrap; padding: 11px 10px; border-radius: 10px; border: 1px solid var(--accent);
+      background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+
+    /* 狀態與提示 */
+    .center-box { text-align: center; padding: 50px 20px; color: var(--muted); }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: rgba(19, 41, 61, 0.92); color: #fff; padding: 10px 18px;
+      border-radius: 24px; font-size: 14px; z-index: 99; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="nav-tabs">
+    <button class="nav-tab active" id="tab-list" onclick="switchTab('list')">📋 車險名冊</button>
+    <button class="nav-tab" id="tab-remind" onclick="switchTab('remind')">📨 傳送提醒</button>
+    <button class="nav-tab" id="tab-form" onclick="openCreateForm()">＋ 新增客戶</button>
+  </div>
+</div>
+
+<!-- 載入／無權限畫面 -->
+<div id="statusView" class="container center-box">
+  <div id="statusText">正在驗證 LINE 身分並讀取名冊...</div>
+</div>
+
+<!-- 主畫面 1：車險名冊 -->
+<div id="view-list" class="container hidden">
+  <input id="searchInput" class="search-box" type="search" placeholder="搜尋姓名、車牌、手機..." oninput="renderList()" />
+  <div class="chips">
+    <button class="chip active" onclick="setFilter('all', this)">全部 (<span id="countAll">0</span>)</button>
+    <button class="chip" onclick="setFilter('due30', this)">30天內到期</button>
+    <button class="chip" onclick="setFilter('thisMonth', this)">本月到期</button>
+    <button class="chip" onclick="setFilter('nextMonth', this)">下月到期</button>
+    <button class="chip" onclick="setFilter('bday', this)">本月壽星</button>
+  </div>
+  <div id="cardsContainer"></div>
+</div>
+
+<!-- 主畫面 2：傳送到期提醒／生日祝福 -->
+<div id="view-remind" class="container hidden">
+  <div class="panel">
+    <h3 class="section-title">要提醒哪位客戶？</h3>
+    <select id="remindSelect" class="select-input" onchange="applyTemplate(currentTpl)"></select>
+
+    <div class="tpl-btns">
+      <button class="tpl-btn active" data-tpl="friendly" onclick="applyTemplate('friendly')">親切版</button>
+      <button class="tpl-btn" data-tpl="brief" onclick="applyTemplate('brief')">簡潔版</button>
+      <button class="tpl-btn" data-tpl="formal" onclick="applyTemplate('formal')">正式版</button>
+      <button class="tpl-btn" data-tpl="bday" onclick="applyTemplate('bday')">生日祝福</button>
+      <button class="tpl-btn" data-tpl="blank" onclick="applyTemplate('blank')">空白</button>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">提醒內容（可自由微調文字）</label>
+      <textarea id="remindText" class="textarea-input"></textarea>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%; padding:13px; font-size:15px; margin-bottom:8px;" onclick="sendToLineFriend()">
+      選擇 LINE 好友並傳送
+    </button>
+    <button class="btn btn-soft" style="width:100%; padding:11px;" onclick="copyRemindText()">
+      只複製文字（手動貼上）
+    </button>
+  </div>
+</div>
+
+<!-- 主畫面 3：新增／編輯表單 -->
+<div id="view-form" class="container hidden">
+  <div class="panel">
+    <h3 class="section-title" id="formTitle">新增客戶資料</h3>
+    <input type="hidden" id="f_id" />
+    <input type="hidden" id="f_doneYear" />
+
+    <div class="form-group">
+      <label class="form-label">姓名 *</label>
+      <input id="f_name" class="text-input" placeholder="例如：王小明" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">身分證字號</label>
+      <input id="f_idNumber" class="text-input" placeholder="例如：A123456789" style="text-transform:uppercase;" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">生日</label>
+      <input id="f_birthday" class="text-input" type="date" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">住址</label>
+      <input id="f_address" class="text-input" placeholder="請輸入通訊或戶籍地址" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">車牌號碼</label>
+      <input id="f_plate" class="text-input" placeholder="例如：ABC-1234" style="text-transform:uppercase;" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">到期險種 *</label>
+      <div class="radio-group" id="insTypeGroup">
+        <div class="radio-pill" onclick="selectInsType('強制險')">強制險</div>
+        <div class="radio-pill" onclick="selectInsType('任意險')">任意險</div>
+        <div class="radio-pill active" onclick="selectInsType('強制+任意')">強制+任意</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">到期日 *</label>
+      <div class="date-row">
+        <input id="f_expiryDate" class="text-input" type="date" />
+        <button type="button" class="plus-year-btn" onclick="addOneYear()">續保 +1年</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">備註（手機）</label>
+      <input id="f_phoneNote" class="text-input" placeholder="例如：0912-345-678 / 介紹人小華" />
+    </div>
+
+    <button id="saveBtn" class="btn btn-accent" style="width:100%; padding:13px; font-size:15px; margin-bottom:10px;" onclick="saveRecord()">
+      儲存資料
+    </button>
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-soft" style="flex:1;" onclick="switchTab('list')">取消返回</button>
+      <button id="deleteBtn" class="btn btn-danger hidden" style="flex:1;" onclick="deleteRecord()">刪除此筆</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  // ================= 請填入這兩組設定 =================
+  const LIFF_ID = '請貼上步驟2拿到的_LIFF_ID';
+  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxck80EpnzMmumETWDe083MIvwyeY2bNwJFr2cl-0v07RpkkGLdqT9RMAw4sKQUa_JaCQ/exec
+';
+  // ====================================================
+
+  let idToken = '';
+  let records = [];
+  let currentFilter = 'all';
+  let selectedInsType = '強制+任意';
+  let currentTpl = 'friendly';
+  const revealedIds = new Set();
+
+  window.onload = async function () {
+    try {
+      await liff.init({ liffId: LIFF_ID });
+      if (!liff.isLoggedIn()) {
+        liff.login();
+        return;
+      }
+      idToken = liff.getIDToken();
+      if (!idToken) {
+        showFatal('無法取得 LINE 驗證憑證，請確認 LIFF 設定有勾選 openid 權限。');
+        return;
+      }
+      await loadRecords();
+    } catch (err) {
+      showFatal('初始化失敗：' + err.message);
+    }
+  };
+
+  async function callApi(payload) {
+    const res = await fetch(GAS_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...payload, idToken }),
+      redirect: 'follow'
+    });
+    return await res.json();
+  }
+
+  async function loadRecords() {
+    document.getElementById('statusView').classList.remove('hidden');
+    document.getElementById('statusText').textContent = '正在讀取最新名冊...';
+    try {
+      const json = await callApi({ action: 'list' });
+      if (!json.ok) {
+        showFatal('🔒 ' + (json.error || '無權限存取'));
+        return;
+      }
+      records = json.data || [];
+      document.getElementById('statusView').classList.add('hidden');
+      document.getElementById('countAll').textContent = records.length;
+      switchTab('list');
+      renderList();
+      populateRemindSelect();
+    } catch (err) {
+      showFatal('連線失敗，請檢查 GAS_API_URL 是否正確：' + err.message);
+    }
+  }
+
+  function showFatal(msg) {
+    ['view-list', 'view-remind', 'view-form'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    document.getElementById('statusView').classList.remove('hidden');
+    document.getElementById('statusText').textContent = msg;
+  }
+
+  function switchTab(tab) {
+    ['list', 'remind', 'form'].forEach(t => {
+      document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+    });
+    if (tab === 'remind') {
+      populateRemindSelect();
+      applyTemplate(currentTpl);
+    }
+  }
+
+  function setFilter(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    renderList();
+  }
+
+  function calcDaysLeft(dateStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const target = new Date(y, m - 1, d);
+    return Math.round((target - today) / 86400000);
+  }
+
+  function renderList() {
+    const kw = (document.getElementById('searchInput').value || '').trim().toUpperCase();
+    const now = new Date();
+    const thisMonth = now.getMonth() + 1;
+    const nextMonth = thisMonth === 12 ? 1 : thisMonth + 1;
+
+    let filtered = records.filter(r => {
+      const hit = !kw ||
+        (r.name || '').toUpperCase().includes(kw) ||
+        (r.plate || '').toUpperCase().includes(kw) ||
+        (r.phoneNote || '').toUpperCase().includes(kw);
+      if (!hit) return false;
+
+      if (currentFilter === 'due30') {
+        const diff = calcDaysLeft(r.expiryDate);
+        return diff !== null && diff >= 0 && diff <= 30;
+      }
+      if (currentFilter === 'thisMonth') {
+        return r.expiryDate && Number(r.expiryDate.slice(5, 7)) === thisMonth;
+      }
+      if (currentFilter === 'nextMonth') {
+        return r.expiryDate && Number(r.expiryDate.slice(5, 7)) === nextMonth;
+      }
+      if (currentFilter === 'bday') {
+        return r.birthday && Number(r.birthday.slice(5, 7)) === thisMonth;
+      }
+      return true;
+    });
+
+    // 依距離到期天數排序（即將到期的排最前面）
+    filtered.sort((a, b) => {
+      const da = calcDaysLeft(a.expiryDate);
+      const db = calcDaysLeft(b.expiryDate);
+      const va = da === null ? 99999 : (da < 0 ? 50000 - da : da);
+      const vb = db === null ? 99999 : (db < 0 ? 50000 - db : db);
+      return va - vb;
+    });
+
+    const box = document.getElementById('cardsContainer');
+    if (filtered.length === 0) {
+      box.innerHTML = '<div class="center-box">目前沒有符合條件的資料</div>';
+      return;
+    }
+
+    box.innerHTML = filtered.map(r => {
+      const diff = calcDaysLeft(r.expiryDate);
+      const expYear = r.expiryDate ? r.expiryDate.slice(0, 4) : '';
+      let badgeHtml = '';
+      if (r.doneYear && r.doneYear === expYear) {
+        badgeHtml = '<span class="days-badge days-done">本年已完成</span>';
+      } else if (diff !== null) {
+        if (diff < 0) badgeHtml = `<span class="days-badge days-urgent">已過期 ${Math.abs(diff)} 天</span>`;
+        else if (diff <= 30) badgeHtml = `<span class="days-badge days-urgent">剩 ${diff} 天</span>`;
+        else badgeHtml = `<span class="days-badge days-ok">剩 ${diff} 天</span>`;
+      }
+
+      const showFullId = revealedIds.has(r.id);
+      const displayId = r.idNumber ? (showFullId ? r.idNumber : maskId(r.idNumber)) : '無';
+      const phoneMatch = (r.phoneNote || '').match(/09\d{2}-?\d{3}-?\d{3}|0\d{1,2}-?\d{6,8}/);
+      const telHtml = phoneMatch ? `<a class="phone-link" href="tel:${phoneMatch[0].replace(/-/g, '')}">📞 撥號</a>` : '';
+
+      return `
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <span class="client-name">${esc(r.name)}</span>
+              ${r.plate ? `<span class="plate-tag">${esc(r.plate)}</span>` : ''}
+            </div>
+            <span class="ins-badge">${esc(r.insType || '未分類')}</span>
+          </div>
+          <div class="expiry-bar">
+            <span>到期日：<strong>${esc(r.expiryDate || '未填寫')}</strong></span>
+            ${badgeHtml}
+          </div>
+          <div class="info-grid">
+            <div class="info-row"><span class="info-label">身分證</span><span>${esc(displayId)}${r.idNumber ? `<button class="eye-btn" onclick="toggleId('${r.id}')">${showFullId ? '隱藏' : '顯示'}</button>` : ''}</span></div>
+            <div class="info-row"><span class="info-label">生日</span><span>${esc(r.birthday || '無')}</span></div>
+            <div class="info-row"><span class="info-label">住址</span><span>${esc(r.address || '無')}</span></div>
+            <div class="info-row"><span class="info-label">備註手機</span><span>${esc(r.phoneNote || '無')}${telHtml}</span></div>
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-soft" onclick="copyPolicyInfo('${r.id}')">📋 複製核保</button>
+            <button class="btn btn-primary" onclick="jumpToRemind('${r.id}')">📨 傳提醒</button>
+            <button class="btn btn-soft" onclick="openEditForm('${r.id}')">✏️ 編輯</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function toggleId(id) {
+    if (revealedIds.has(id)) revealedIds.delete(id);
+    else revealedIds.add(id);
+    renderList();
+  }
+
+  function copyPolicyInfo(id) {
+    const r = records.find(x => x.id === id);
+    if (!r) return;
+    const text = `姓名：${r.name}\n身分證：${r.idNumber || '無'}\n生日：${r.birthday || '無'}\n住址：${r.address || '無'}\n車牌：${r.plate || '無'}\n險種：${r.insType || '無'}\n到期日：${r.expiryDate || '無'}\n聯絡：${r.phoneNote || '無'}`;
+    copyText(text, '已複製完整核保資料！');
+  }
+
+  // ===== 傳送提醒功能 =====
+  function populateRemindSelect(preselectId) {
+    const sel = document.getElementById('remindSelect');
+    const prev = preselectId || sel.value;
+    if (records.length === 0) {
+      sel.innerHTML = '<option value="">尚無客戶資料</option>';
+      return;
+    }
+    const sorted = [...records].sort((a, b) => (a.expiryDate || '9999').localeCompare(b.expiryDate || '9999'));
+    sel.innerHTML = sorted.map(r =>
+      `<option value="${r.id}">${esc(r.name)}・${esc(r.plate || '無車牌')}・${esc(r.insType)}・${esc(r.expiryDate || '無到期日')}</option>`
+    ).join('');
+    if (prev && records.some(r => r.id === prev)) sel.value = prev;
+  }
+
+  function jumpToRemind(id) {
+    populateRemindSelect(id);
+    switchTab('remind');
+    applyTemplate('friendly');
+  }
+
+  function applyTemplate(tpl) {
+    currentTpl = tpl;
+    document.querySelectorAll('.tpl-btn').forEach(b => b.classList.toggle('active', b.dataset.tpl === tpl));
+    const id = document.getElementById('remindSelect').value;
+    const r = records.find(x => x.id === id);
+    const box = document.getElementById('remindText');
+    if (!r || tpl === 'blank') { box.value = ''; return; }
+
+    const plateTxt = r.plate ? `車牌 ${r.plate} 的` : '';
+    if (tpl === 'friendly') {
+      box.value = `${r.name}你好，提醒你，${plateTxt}${r.insType}到期日是 ${r.expiryDate}。需要我幫忙試算或確認續保的話，跟我說一聲就好！`;
+    } else if (tpl === 'brief') {
+      box.value = `【車險續保提醒】\n車主：${r.name}\n車牌：${r.plate || '無'}\n險種：${r.insType}\n到期日：${r.expiryDate}\n如需協助續保歡迎隨時回覆。`;
+    } else if (tpl === 'formal') {
+      box.value = `${r.name} 您好：\n提醒您名下${plateTxt}${r.insType}即將於 ${r.expiryDate} 到期。為確保行車保障不中斷，若需協助規劃續保方案或試算保費，歡迎隨時與我聯繫，謝謝您！`;
+    } else if (tpl === 'bday') {
+      box.value = `${r.name} 生日快樂！🎂 祝福你新的一歲平安順心、健康快樂！`;
+    }
+  }
+
+  async function sendToLineFriend() {
+    const text = document.getElementById('remindText').value.trim();
+    if (!text) return showToast('請先輸入提醒內容');
+    if (!liff.isApiAvailable('shareTargetPicker')) {
+      showToast('目前環境未支援挑選好友，請確認 LIFF 已開啟 Share target picker');
+      return;
+    }
+    try {
+      const res = await liff.shareTargetPicker([{ type: 'text', text }]);
+      if (res) showToast('✅ 已傳送給好友！');
+    } catch (err) {
+      showToast('傳送取消或失敗：' + err.message);
+    }
+  }
+
+  function copyRemindText() {
+    const text = document.getElementById('remindText').value.trim();
+    if (!text) return showToast('內容是空的');
+    copyText(text, '已複製提醒文字！');
+  }
+
+  // ===== 新增／編輯表單 =====
+  function selectInsType(val) {
+    selectedInsType = val;
+    document.querySelectorAll('#insTypeGroup .radio-pill').forEach(p => {
+      p.classList.toggle('active', p.textContent === val);
+    });
+  }
+
+  function openCreateForm() {
+    document.getElementById('formTitle').textContent = '新增客戶資料';
+    ['f_id', 'f_doneYear', 'f_name', 'f_idNumber', 'f_birthday', 'f_address', 'f_plate', 'f_expiryDate', 'f_phoneNote']
+      .forEach(id => document.getElementById(id).value = '');
+    selectInsType('強制+任意');
+    document.getElementById('deleteBtn').classList.add('hidden');
+    switchTab('form');
+  }
+
+  function openEditForm(id) {
+    const r = records.find(x => x.id === id);
+    if (!r) return;
+    document.getElementById('formTitle').textContent = '編輯客戶資料';
+    document.getElementById('f_id').value = r.id;
+    document.getElementById('f_doneYear').value = r.doneYear || '';
+    document.getElementById('f_name').value = r.name || '';
+    document.getElementById('f_idNumber').value = r.idNumber || '';
+    document.getElementById('f_birthday').value = r.birthday || '';
+    document.getElementById('f_address').value = r.address || '';
+    document.getElementById('f_plate').value = r.plate || '';
+    document.getElementById('f_expiryDate').value = r.expiryDate || '';
+    document.getElementById('f_phoneNote').value = r.phoneNote || '';
+    selectInsType(r.insType || '強制+任意');
+    document.getElementById('deleteBtn').classList.remove('hidden');
+    switchTab('form');
+  }
+
+  function addOneYear() {
+    const el = document.getElementById('f_expiryDate');
+    if (!el.value) return showToast('請先選擇原本的到期日');
+    const [y, m, d] = el.value.split('-').map(Number);
+    el.value = `${y + 1}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    document.getElementById('f_doneYear').value = ''; // 續保往後推一年後清除舊的完成標記
+    showToast('已將到期日往後推 1 年，記得按儲存！');
+  }
+
+  async function saveRecord() {
+    const name = document.getElementById('f_name').value.trim();
+    const expiryDate = document.getElementById('f_expiryDate').value;
+    if (!name) return showToast('請填寫姓名');
+    if (!expiryDate) return showToast('請選擇到期日');
+
+    const id = document.getElementById('f_id').value;
+    const data = {
+      id,
+      name,
+      idNumber: document.getElementById('f_idNumber').value.trim().toUpperCase(),
+      birthday: document.getElementById('f_birthday').value,
+      address: document.getElementById('f_address').value.trim(),
+      plate: document.getElementById('f_plate').value.trim().toUpperCase(),
+      insType: selectedInsType,
+      expiryDate,
+      phoneNote: document.getElementById('f_phoneNote').value.trim(),
+      doneYear: document.getElementById('f_doneYear').value
+    };
+
+    const btn = document.getElementById('saveBtn');
+    btn.disabled = true; btn.textContent = '儲存中...';
+    try {
+      const json = await callApi({ action: id ? 'update' : 'create', data });
+      if (!json.ok) throw new Error(json.error || '儲存失敗');
+      showToast('✅ 儲存成功！');
+      await loadRecords();
+    } catch (err) {
+      showToast('儲存失敗：' + err.message);
+    } finally {
+      btn.disabled = false; btn.textContent = '儲存資料';
+    }
+  }
+
+  async function deleteRecord() {
+    const id = document.getElementById('f_id').value;
+    if (!id || !confirm('確定要永久刪除這筆客戶資料嗎？')) return;
+    try {
+      const json = await callApi({ action: 'delete', id });
+      if (!json.ok) throw new Error(json.error || '刪除失敗');
+      showToast('已刪除資料');
+      await loadRecords();
+    } catch (err) {
+      showToast('刪除失敗：' + err.message);
+    }
+  }
+
+  // ===== 小工具 =====
+  function maskId(id) {
+    return id.length < 6 ? id : id.slice(0, 4) + '****' + id.slice(-2);
+  }
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+  }
+  function copyText(text, okMsg) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+    } else {
+      fallbackCopy(text, okMsg);
+    }
+  }
+  function fallbackCopy(text, okMsg) {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showToast(okMsg);
+  }
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(window._t);
+    window._t = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+</script>
+</body>
+</html>
