@@ -159,7 +159,8 @@
 
     .info-grid { font-size: 13.5px; line-height: 1.8; color: #2B3642; }
     .info-row { display: flex; gap: 6px; align-items: baseline; }
-    .info-label { color: var(--muted); font-weight: 700; min-width: 58px; flex-shrink: 0; }
+    .info-label { color: var(--muted); font-weight: 700; min-width: 52px; flex-shrink: 0; }
+    .note-text { white-space: pre-wrap; word-break: break-word; }
     .eye-btn {
       border: 1.5px solid var(--ink); background: var(--coin); color: var(--coin-text);
       border-radius: 6px; font-size: 11px; font-weight: 800;
@@ -209,6 +210,7 @@
       font-size: 15px; background: #fff; font-family: inherit; font-weight: 600;
     }
     .textarea-input { min-height: 135px; line-height: 1.6; resize: vertical; }
+    .note-input { min-height: 76px; }
 
     .tpl-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     .tpl-btn {
@@ -274,7 +276,7 @@
 
 <!-- 主畫面 1：車險名冊 -->
 <div id="view-list" class="container hidden">
-  <input id="searchInput" class="search-box" type="search" placeholder="🔍 搜尋姓名、車牌、手機..." oninput="renderList()" />
+  <input id="searchInput" class="search-box" type="search" placeholder="🔍 搜尋姓名、車牌、手機、備註..." oninput="renderList()" />
   <div class="chips">
     <button class="chip active" onclick="setFilter('all', this)">全部 (<span id="countAll">0</span>)</button>
     <button class="chip" onclick="setFilter('due30', this)">🔥 30天內到期</button>
@@ -363,8 +365,13 @@
     </div>
 
     <div class="form-group">
-      <label class="form-label">備註（手機）</label>
-      <input id="f_phoneNote" class="text-input" placeholder="例如：0912-345-678 / 介紹人小華" />
+      <label class="form-label">手機</label>
+      <input id="f_phone" class="text-input" type="tel" placeholder="例如：0912-345-678" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">備註</label>
+      <textarea id="f_note" class="textarea-input note-input" placeholder="例如：介紹人小華、特殊需求、家人保單..."></textarea>
     </div>
 
     <button id="saveBtn" class="btn btn-yoshi" style="width:100%; padding:13px; font-size:15px; margin-bottom:10px;" onclick="saveRecord()">
@@ -380,10 +387,10 @@
 <div id="toast" class="toast"></div>
 
 <script>
-  // ================= 請確認這兩組設定 =================
-  const LIFF_ID = 'https://liff.line.me/2013077435-NxQQbnh4';
+  // ================= 已自動填入你的設定 =================
+  const LIFF_ID = '2013077435-NxQQbnh4';
   const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxck80EpnzMmumETWDe083MIvwyeY2bNwJFr2cl-0v07RpkkGLdqT9RMAw4sKQUa_JaCQ/exec';
-  // ====================================================
+  // ======================================================
 
   let idToken = '';
   let records = [];
@@ -488,7 +495,8 @@
       const hit = !kw ||
         (r.name || '').toUpperCase().includes(kw) ||
         (r.plate || '').toUpperCase().includes(kw) ||
-        (r.phoneNote || '').toUpperCase().includes(kw);
+        (r.phone || '').toUpperCase().includes(kw) ||
+        (r.note || '').toUpperCase().includes(kw);
       if (!hit) return false;
 
       if (currentFilter === 'due30') {
@@ -535,8 +543,8 @@
 
       const showFullId = revealedIds.has(r.id);
       const displayId = r.idNumber ? (showFullId ? r.idNumber : maskId(r.idNumber)) : '無';
-      const phoneMatch = (r.phoneNote || '').match(/09\d{2}-?\d{3}-?\d{3}|0\d{1,2}-?\d{6,8}/);
-      const telHtml = phoneMatch ? `<a class="phone-link" href="tel:${phoneMatch[0].replace(/-/g, '')}">📞 撥號</a>` : '';
+      const cleanPhone = (r.phone || '').replace(/[^\d+]/g, '');
+      const telHtml = cleanPhone.length >= 7 ? `<a class="phone-link" href="tel:${cleanPhone}">📞 撥號</a>` : '';
 
       return `
         <div class="card">
@@ -555,7 +563,8 @@
             <div class="info-row"><span class="info-label">身分證</span><span>${esc(displayId)}${r.idNumber ? `<button class="eye-btn" onclick="toggleId('${r.id}')">${showFullId ? '隱藏' : '顯示'}</button>` : ''}</span></div>
             <div class="info-row"><span class="info-label">生日</span><span>${esc(r.birthday || '無')}</span></div>
             <div class="info-row"><span class="info-label">住址</span><span>${esc(r.address || '無')}</span></div>
-            <div class="info-row"><span class="info-label">備註手機</span><span>${esc(r.phoneNote || '無')}${telHtml}</span></div>
+            <div class="info-row"><span class="info-label">手機</span><span>${esc(r.phone || '無')}${telHtml}</span></div>
+            <div class="info-row"><span class="info-label">備註</span><span class="note-text">${esc(r.note || '無')}</span></div>
           </div>
           <div class="card-actions">
             <button class="btn btn-coin" onclick="copyPolicyInfo('${r.id}')">📋 複製核保</button>
@@ -576,7 +585,7 @@
   function copyPolicyInfo(id) {
     const r = records.find(x => x.id === id);
     if (!r) return;
-    const text = `姓名：${r.name}\n身分證：${r.idNumber || '無'}\n生日：${r.birthday || '無'}\n住址：${r.address || '無'}\n車牌：${r.plate || '無'}\n險種：${r.insType || '無'}\n到期日：${r.expiryDate || '無'}\n聯絡：${r.phoneNote || '無'}`;
+    const text = `姓名：${r.name}\n身分證：${r.idNumber || '無'}\n生日：${r.birthday || '無'}\n住址：${r.address || '無'}\n車牌：${r.plate || '無'}\n險種：${r.insType || '無'}\n到期日：${r.expiryDate || '無'}\n手機：${r.phone || '無'}\n備註：${r.note || '無'}`;
     copyText(text, '⭐ 已複製完整核保資料！');
   }
 
@@ -652,7 +661,7 @@
 
   function openCreateForm() {
     document.getElementById('formTitle').textContent = '⭐ 新增客戶資料';
-    ['f_id', 'f_doneYear', 'f_name', 'f_idNumber', 'f_birthday', 'f_address', 'f_plate', 'f_expiryDate', 'f_phoneNote']
+    ['f_id', 'f_doneYear', 'f_name', 'f_idNumber', 'f_birthday', 'f_address', 'f_plate', 'f_expiryDate', 'f_phone', 'f_note']
       .forEach(id => document.getElementById(id).value = '');
     selectInsType('強制+任意');
     document.getElementById('deleteBtn').classList.add('hidden');
@@ -671,7 +680,8 @@
     document.getElementById('f_address').value = r.address || '';
     document.getElementById('f_plate').value = r.plate || '';
     document.getElementById('f_expiryDate').value = r.expiryDate || '';
-    document.getElementById('f_phoneNote').value = r.phoneNote || '';
+    document.getElementById('f_phone').value = r.phone || '';
+    document.getElementById('f_note').value = r.note || '';
     selectInsType(r.insType || '強制+任意');
     document.getElementById('deleteBtn').classList.remove('hidden');
     switchTab('form');
@@ -706,7 +716,8 @@
       plate: document.getElementById('f_plate').value.trim().toUpperCase(),
       insType: selectedInsType,
       expiryDate,
-      phoneNote: document.getElementById('f_phoneNote').value.trim(),
+      phone: document.getElementById('f_phone').value.trim(),
+      note: document.getElementById('f_note').value.trim(),
       doneYear: document.getElementById('f_doneYear').value
     };
 
