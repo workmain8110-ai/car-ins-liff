@@ -30,7 +30,6 @@
       font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
       color: var(--ink);
       padding-bottom: 88px;
-      /* 柔和天空藍＋耀西蛋微圓點背景，保持高閱讀性 */
       background-color: var(--sky);
       background-image:
         radial-gradient(rgba(67, 176, 71, 0.10) 10px, transparent 11px),
@@ -382,8 +381,9 @@
 
 <script>
   // ================= 請確認這兩組設定 =================
-  const LIFF_ID = '2013077435-NxQQbnh4';
-  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxck80EpnzMmumETWDe083MIvwyeY2bNwJFr2cl-0v07RpkkGLdqT9RMAw4sKQUa_JaCQ/exec';
+  const LIFF_ID = 'https://liff.line.me/2013077435-NxQQbnh4';
+  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxck80EpnzMmumETWDe083MIvwyeY2bNwJFr2cl-0v07RpkkGLdqT9RMAw4sKQUa_JaCQ/exec
+';
   // ====================================================
 
   let idToken = '';
@@ -478,8 +478,12 @@
   function renderList() {
     const kw = (document.getElementById('searchInput').value || '').trim().toUpperCase();
     const now = new Date();
+    const thisYear = now.getFullYear();
     const thisMonth = now.getMonth() + 1;
+    const nextYear = thisMonth === 12 ? thisYear + 1 : thisYear;
     const nextMonth = thisMonth === 12 ? 1 : thisMonth + 1;
+    const thisYM = `${thisYear}-${String(thisMonth).padStart(2, '0')}`;
+    const nextYM = `${nextYear}-${String(nextMonth).padStart(2, '0')}`;
 
     let filtered = records.filter(r => {
       const hit = !kw ||
@@ -493,10 +497,10 @@
         return diff !== null && diff >= 0 && diff <= 30;
       }
       if (currentFilter === 'thisMonth') {
-        return r.expiryDate && Number(r.expiryDate.slice(5, 7)) === thisMonth;
+        return r.expiryDate && r.expiryDate.slice(0, 7) === thisYM;
       }
       if (currentFilter === 'nextMonth') {
-        return r.expiryDate && Number(r.expiryDate.slice(5, 7)) === nextMonth;
+        return r.expiryDate && r.expiryDate.slice(0, 7) === nextYM;
       }
       if (currentFilter === 'bday') {
         return r.birthday && Number(r.birthday.slice(5, 7)) === thisMonth;
@@ -679,7 +683,6 @@
     if (!el.value) return showToast('請先選擇原本的到期日');
     let [y, m, d] = el.value.split('-').map(Number);
     y += 1;
-    // 處理 2/29 閏年跨年
     if (m === 2 && d === 29 && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0))) {
       d = 28;
     }
