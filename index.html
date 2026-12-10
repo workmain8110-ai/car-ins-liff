@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>耀西車險名冊</title>
+  <title>耀西保單名冊</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
@@ -18,6 +18,8 @@
       --coin-text: #4A2E00;
       --sky: #E6F4FF;
       --sky-blue: #049CD8;
+      --sky-blue-dark: #0369A1;
+      --sky-blue-soft: #E0F4FF;
       --ink: #1F2937;
       --muted: #5C6B7A;
       --card: #FFFFFF;
@@ -125,6 +127,9 @@
       position: absolute; top: 0; left: 0; right: 0; height: 6px;
       background: linear-gradient(90deg, var(--yoshi) 0%, var(--yoshi) 65%, var(--coin) 65%, var(--coin) 85%, var(--mario-red) 85%);
     }
+    .card.card-accident::before {
+      background: linear-gradient(90deg, var(--sky-blue) 0%, var(--sky-blue) 65%, var(--coin) 65%, var(--coin) 85%, var(--mario-red) 85%);
+    }
 
     .card-head {
       display: flex; justify-content: space-between; align-items: flex-start;
@@ -138,10 +143,18 @@
       font-weight: 900; font-size: 12.5px;
       padding: 2px 8px; border-radius: 8px; margin-left: 6px;
     }
+    .plate-tag.policy-tag {
+      background: var(--sky-blue-soft); color: var(--sky-blue-dark);
+      border-color: var(--sky-blue-dark);
+    }
     .ins-badge {
       font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 10px;
       background: var(--yoshi-soft); color: var(--yoshi-dark);
       border: 1.5px solid var(--yoshi-dark); white-space: nowrap;
+    }
+    .ins-badge.accident-badge {
+      background: var(--sky-blue-soft); color: var(--sky-blue-dark);
+      border-color: var(--sky-blue-dark);
     }
 
     .expiry-bar {
@@ -173,8 +186,9 @@
       text-decoration: none; margin-left: 6px;
     }
 
+    /* 2x2 卡片動作列 */
     .card-actions {
-      display: grid; grid-template-columns: 1fr 1fr 0.85fr; gap: 8px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
       margin-top: 12px; padding-top: 10px; border-top: 2px dashed #E2E8F0;
     }
 
@@ -222,13 +236,14 @@
 
     .form-group { margin-bottom: 13px; }
     .form-label { display: block; font-size: 13.5px; font-weight: 800; margin-bottom: 5px; color: var(--ink); }
-    .radio-group { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 8px; }
+    .radio-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .radio-pill {
       border: 2px solid var(--ink); border-radius: 12px; padding: 10px 6px;
       text-align: center; font-size: 14px; font-weight: 800; cursor: pointer;
       background: #F8FAFC; box-shadow: 0 2px 0 var(--ink);
     }
     .radio-pill.active { background: var(--yoshi); color: #fff; }
+    .radio-pill.active[data-val="意外險"] { background: var(--sky-blue); color: #fff; }
 
     .date-row { display: flex; gap: 8px; align-items: center; }
     .plus-year-btn {
@@ -248,9 +263,9 @@
     .toast {
       position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
       background: var(--ink); color: var(--coin); border: 2px solid var(--coin);
-      padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 800;
+      padding: 10px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 800;
       z-index: 99; opacity: 0; pointer-events: none; transition: opacity 0.2s;
-      white-space: nowrap;
+      max-width: 92vw; text-align: center;
     }
     .toast.show { opacity: 1; }
   </style>
@@ -259,11 +274,11 @@
 
 <div class="topbar">
   <div class="brand-row">
-    <div class="brand-title">🥚 耀西車險小幫手</div>
+    <div class="brand-title">🥚 耀西保單小幫手</div>
     <div class="coin-counter">⭐ <span id="countTop">0</span> 筆</div>
   </div>
   <div class="nav-tabs">
-    <button class="nav-tab active" id="tab-list" onclick="switchTab('list')">🥚 車險名冊</button>
+    <button class="nav-tab active" id="tab-list" onclick="switchTab('list')">🥚 客戶名冊</button>
     <button class="nav-tab" id="tab-remind" onclick="switchTab('remind')">🍄 傳送提醒</button>
     <button class="nav-tab" id="tab-form" onclick="openCreateForm()">⭐ 新增客戶</button>
   </div>
@@ -274,13 +289,14 @@
   <div class="center-box" id="statusText">🥚 正在驗證 LINE 身分並讀取名冊...</div>
 </div>
 
-<!-- 主畫面 1：車險名冊 -->
+<!-- 主畫面 1：客戶名冊 -->
 <div id="view-list" class="container hidden">
-  <input id="searchInput" class="search-box" type="search" placeholder="🔍 搜尋姓名、車牌、手機、備註..." oninput="renderList()" />
+  <input id="searchInput" class="search-box" type="search" placeholder="🔍 搜尋姓名、車牌/保單、手機、備註..." oninput="renderList()" />
   <div class="chips">
     <button class="chip active" onclick="setFilter('all', this)">全部 (<span id="countAll">0</span>)</button>
     <button class="chip" onclick="setFilter('due30', this)">🔥 30天內到期</button>
-    <button class="chip" onclick="setFilter('thisMonth', this)">本月到期</button>
+    <button class="chip" onclick="setFilter('thisMonthCar', this)">🚗 本月車險</button>
+    <button class="chip" onclick="setFilter('thisMonthAccident', this)">🛡️ 本月意外險</button>
     <button class="chip" onclick="setFilter('nextMonth', this)">下月到期</button>
     <button class="chip" onclick="setFilter('bday', this)">🎂 本月壽星</button>
   </div>
@@ -338,22 +354,28 @@
     </div>
 
     <div class="form-group">
+      <label class="form-label">手機</label>
+      <input id="f_phone" class="text-input" type="tel" placeholder="例如：0912-345-678" />
+    </div>
+
+    <div class="form-group">
       <label class="form-label">住址</label>
       <input id="f_address" class="text-input" placeholder="請輸入通訊或戶籍地址" />
     </div>
 
     <div class="form-group">
-      <label class="form-label">車牌號碼</label>
-      <input id="f_plate" class="text-input" placeholder="例如：ABC-1234" style="text-transform:uppercase;" />
+      <label class="form-label">到期險種 *</label>
+      <div class="radio-group" id="insTypeGroup">
+        <div class="radio-pill" data-val="強制險" onclick="selectInsType('強制險')">強制險</div>
+        <div class="radio-pill" data-val="任意險" onclick="selectInsType('任意險')">任意險</div>
+        <div class="radio-pill active" data-val="強制+任意" onclick="selectInsType('強制+任意')">強制+任意</div>
+        <div class="radio-pill" data-val="意外險" onclick="selectInsType('意外險')">🛡️ 意外險</div>
+      </div>
     </div>
 
     <div class="form-group">
-      <label class="form-label">到期險種 *</label>
-      <div class="radio-group" id="insTypeGroup">
-        <div class="radio-pill" onclick="selectInsType('強制險')">強制險</div>
-        <div class="radio-pill" onclick="selectInsType('任意險')">任意險</div>
-        <div class="radio-pill active" onclick="selectInsType('強制+任意')">強制+任意</div>
-      </div>
+      <label class="form-label" id="plateLabel">車牌號碼</label>
+      <input id="f_plate" class="text-input" placeholder="例如：ABC-1234" style="text-transform:uppercase;" />
     </div>
 
     <div class="form-group">
@@ -362,11 +384,6 @@
         <input id="f_expiryDate" class="text-input" type="date" />
         <button type="button" class="plus-year-btn" onclick="addOneYear()">⭐ 續保 +1年</button>
       </div>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">手機</label>
-      <input id="f_phone" class="text-input" type="tel" placeholder="例如：0912-345-678" />
     </div>
 
     <div class="form-group">
@@ -503,8 +520,11 @@
         const diff = calcDaysLeft(r.expiryDate);
         return diff !== null && diff >= 0 && diff <= 30;
       }
-      if (currentFilter === 'thisMonth') {
-        return r.expiryDate && r.expiryDate.slice(0, 7) === thisYM;
+      if (currentFilter === 'thisMonthCar') {
+        return r.insType !== '意外險' && r.expiryDate && r.expiryDate.slice(0, 7) === thisYM;
+      }
+      if (currentFilter === 'thisMonthAccident') {
+        return r.insType === '意外險' && r.expiryDate && r.expiryDate.slice(0, 7) === thisYM;
       }
       if (currentFilter === 'nextMonth') {
         return r.expiryDate && r.expiryDate.slice(0, 7) === nextYM;
@@ -530,6 +550,7 @@
     }
 
     box.innerHTML = filtered.map(r => {
+      const isAcc = r.insType === '意外險';
       const diff = calcDaysLeft(r.expiryDate);
       const expYear = r.expiryDate ? r.expiryDate.slice(0, 4) : '';
       let badgeHtml = '';
@@ -545,15 +566,18 @@
       const displayId = r.idNumber ? (showFullId ? r.idNumber : maskId(r.idNumber)) : '無';
       const cleanPhone = (r.phone || '').replace(/[^\d+]/g, '');
       const telHtml = cleanPhone.length >= 7 ? `<a class="phone-link" href="tel:${cleanPhone}">📞 撥號</a>` : '';
+      const plateTagHtml = r.plate
+        ? `<span class="plate-tag ${isAcc ? 'policy-tag' : ''}">${isAcc ? '保單 ' : ''}${esc(r.plate)}</span>`
+        : '';
 
       return `
-        <div class="card">
+        <div class="card ${isAcc ? 'card-accident' : ''}">
           <div class="card-head">
             <div>
               <span class="client-name">${esc(r.name)}</span>
-              ${r.plate ? `<span class="plate-tag">${esc(r.plate)}</span>` : ''}
+              ${plateTagHtml}
             </div>
-            <span class="ins-badge">${esc(r.insType || '未分類')}</span>
+            <span class="ins-badge ${isAcc ? 'accident-badge' : ''}">${isAcc ? '🛡️ ' : ''}${esc(r.insType || '未分類')}</span>
           </div>
           <div class="expiry-bar">
             <span>到期日：<strong>${esc(r.expiryDate || '未填寫')}</strong></span>
@@ -562,13 +586,14 @@
           <div class="info-grid">
             <div class="info-row"><span class="info-label">身分證</span><span>${esc(displayId)}${r.idNumber ? `<button class="eye-btn" onclick="toggleId('${r.id}')">${showFullId ? '隱藏' : '顯示'}</button>` : ''}</span></div>
             <div class="info-row"><span class="info-label">生日</span><span>${esc(r.birthday || '無')}</span></div>
-            <div class="info-row"><span class="info-label">住址</span><span>${esc(r.address || '無')}</span></div>
             <div class="info-row"><span class="info-label">手機</span><span>${esc(r.phone || '無')}${telHtml}</span></div>
+            <div class="info-row"><span class="info-label">住址</span><span>${esc(r.address || '無')}</span></div>
             <div class="info-row"><span class="info-label">備註</span><span class="note-text">${esc(r.note || '無')}</span></div>
           </div>
           <div class="card-actions">
             <button class="btn btn-coin" onclick="copyPolicyInfo('${r.id}')">📋 複製核保</button>
             <button class="btn btn-yoshi" onclick="jumpToRemind('${r.id}')">🍄 傳提醒</button>
+            <button class="btn btn-blue" onclick="duplicateRecord('${r.id}')">📑 複製建檔</button>
             <button class="btn btn-soft" onclick="openEditForm('${r.id}')">✏️ 編輯</button>
           </div>
         </div>
@@ -585,11 +610,12 @@
   function copyPolicyInfo(id) {
     const r = records.find(x => x.id === id);
     if (!r) return;
-    const text = `姓名：${r.name}\n身分證：${r.idNumber || '無'}\n生日：${r.birthday || '無'}\n住址：${r.address || '無'}\n車牌：${r.plate || '無'}\n險種：${r.insType || '無'}\n到期日：${r.expiryDate || '無'}\n手機：${r.phone || '無'}\n備註：${r.note || '無'}`;
+    const refLabel = r.insType === '意外險' ? '保單號碼' : '車牌';
+    const text = `姓名：${r.name}\n身分證：${r.idNumber || '無'}\n生日：${r.birthday || '無'}\n手機：${r.phone || '無'}\n住址：${r.address || '無'}\n險種：${r.insType || '無'}\n${refLabel}：${r.plate || '無'}\n到期日：${r.expiryDate || '無'}\n備註：${r.note || '無'}`;
     copyText(text, '⭐ 已複製完整核保資料！');
   }
 
-  // ===== 傳送提醒功能（給客戶看，保持專業禮貌） =====
+  // ===== 傳送提醒功能（給客戶看，自動區分車險／意外險） =====
   function populateRemindSelect(preselectId) {
     const sel = document.getElementById('remindSelect');
     const prev = preselectId || sel.value;
@@ -598,9 +624,11 @@
       return;
     }
     const sorted = [...records].sort((a, b) => (a.expiryDate || '9999').localeCompare(b.expiryDate || '9999'));
-    sel.innerHTML = sorted.map(r =>
-      `<option value="${r.id}">${esc(r.name)}・${esc(r.plate || '無車牌')}・${esc(r.insType)}・${esc(r.expiryDate || '無到期日')}</option>`
-    ).join('');
+    sel.innerHTML = sorted.map(r => {
+      const isAcc = r.insType === '意外險';
+      const refText = isAcc ? (r.plate ? `保單 ${r.plate}` : '無保單號') : (r.plate || '無車牌');
+      return `<option value="${r.id}">${esc(r.name)}・${esc(refText)}・${esc(r.insType)}・${esc(r.expiryDate || '無到期日')}</option>`;
+    }).join('');
     if (prev && records.some(r => r.id === prev)) sel.value = prev;
   }
 
@@ -618,15 +646,30 @@
     const box = document.getElementById('remindText');
     if (!r || tpl === 'blank') { box.value = ''; return; }
 
-    const plateTxt = r.plate ? `車牌 ${r.plate} 的` : '';
-    if (tpl === 'friendly') {
-      box.value = `${r.name}你好，提醒你，${plateTxt}${r.insType}到期日是 ${r.expiryDate}。需要我幫忙試算或確認續保的話，跟我說一聲就好！`;
-    } else if (tpl === 'brief') {
-      box.value = `【車險續保提醒】\n車主：${r.name}\n車牌：${r.plate || '無'}\n險種：${r.insType}\n到期日：${r.expiryDate}\n如需協助續保歡迎隨時回覆。`;
-    } else if (tpl === 'formal') {
-      box.value = `${r.name} 您好：\n提醒您名下${plateTxt}${r.insType}即將於 ${r.expiryDate} 到期。為確保行車保障不中斷，若需協助規劃續保方案或試算保費，歡迎隨時與我聯繫，謝謝您！`;
-    } else if (tpl === 'bday') {
+    const isAcc = r.insType === '意外險';
+    if (tpl === 'bday') {
       box.value = `${r.name} 生日快樂！🎂 祝福你新的一歲平安順心、健康快樂！`;
+      return;
+    }
+
+    if (isAcc) {
+      const policyTxt = r.plate ? `保單號碼 ${r.plate} 的` : '';
+      if (tpl === 'friendly') {
+        box.value = `${r.name}你好，提醒你，${policyTxt}意外險到期日是 ${r.expiryDate}。需要我幫忙確認或協助續保的話，跟我說一聲就好！`;
+      } else if (tpl === 'brief') {
+        box.value = `【意外險續保提醒】\n保戶：${r.name}\n保單號碼：${r.plate || '無'}\n險種：${r.insType}\n到期日：${r.expiryDate}\n如需協助續保歡迎隨時回覆。`;
+      } else if (tpl === 'formal') {
+        box.value = `${r.name} 您好：\n提醒您名下${policyTxt}意外險即將於 ${r.expiryDate} 到期。為確保個人保障不中斷，若需協助規劃續保方案或試算保費，歡迎隨時與我聯繫，謝謝您！`;
+      }
+    } else {
+      const plateTxt = r.plate ? `車牌 ${r.plate} 的` : '';
+      if (tpl === 'friendly') {
+        box.value = `${r.name}你好，提醒你，${plateTxt}${r.insType}到期日是 ${r.expiryDate}。需要我幫忙試算或確認續保的話，跟我說一聲就好！`;
+      } else if (tpl === 'brief') {
+        box.value = `【車險續保提醒】\n車主：${r.name}\n車牌：${r.plate || '無'}\n險種：${r.insType}\n到期日：${r.expiryDate}\n如需協助續保歡迎隨時回覆。`;
+      } else if (tpl === 'formal') {
+        box.value = `${r.name} 您好：\n提醒您名下${plateTxt}${r.insType}即將於 ${r.expiryDate} 到期。為確保行車保障不中斷，若需協助規劃續保方案或試算保費，歡迎隨時與我聯繫，謝謝您！`;
+      }
     }
   }
 
@@ -651,17 +694,26 @@
     copyText(text, '⭐ 已複製提醒文字！');
   }
 
-  // ===== 新增／編輯表單 =====
+  // ===== 新增／編輯／複製建檔表單 =====
   function selectInsType(val) {
     selectedInsType = val;
     document.querySelectorAll('#insTypeGroup .radio-pill').forEach(p => {
-      p.classList.toggle('active', p.textContent === val);
+      p.classList.toggle('active', p.dataset.val === val);
     });
+    const label = document.getElementById('plateLabel');
+    const input = document.getElementById('f_plate');
+    if (val === '意外險') {
+      label.textContent = '保單號碼';
+      input.placeholder = '例如：POL-2026123456';
+    } else {
+      label.textContent = '車牌號碼';
+      input.placeholder = '例如：ABC-1234';
+    }
   }
 
   function openCreateForm() {
     document.getElementById('formTitle').textContent = '⭐ 新增客戶資料';
-    ['f_id', 'f_doneYear', 'f_name', 'f_idNumber', 'f_birthday', 'f_address', 'f_plate', 'f_expiryDate', 'f_phone', 'f_note']
+    ['f_id', 'f_doneYear', 'f_name', 'f_idNumber', 'f_birthday', 'f_phone', 'f_address', 'f_plate', 'f_expiryDate', 'f_note']
       .forEach(id => document.getElementById(id).value = '');
     selectInsType('強制+任意');
     document.getElementById('deleteBtn').classList.add('hidden');
@@ -677,14 +729,36 @@
     document.getElementById('f_name').value = r.name || '';
     document.getElementById('f_idNumber').value = r.idNumber || '';
     document.getElementById('f_birthday').value = r.birthday || '';
+    document.getElementById('f_phone').value = r.phone || '';
     document.getElementById('f_address').value = r.address || '';
     document.getElementById('f_plate').value = r.plate || '';
     document.getElementById('f_expiryDate').value = r.expiryDate || '';
-    document.getElementById('f_phone').value = r.phone || '';
     document.getElementById('f_note').value = r.note || '';
     selectInsType(r.insType || '強制+任意');
     document.getElementById('deleteBtn').classList.remove('hidden');
     switchTab('form');
+  }
+
+  // 一鍵複製基本資料建立新保單（保留個資，清空車牌/保單號與到期日）
+  function duplicateRecord(id) {
+    const r = records.find(x => x.id === id);
+    if (!r) return;
+    document.getElementById('formTitle').textContent = '📑 複製並新增資料';
+    document.getElementById('f_id').value = '';
+    document.getElementById('f_doneYear').value = '';
+    document.getElementById('f_name').value = r.name || '';
+    document.getElementById('f_idNumber').value = r.idNumber || '';
+    document.getElementById('f_birthday').value = r.birthday || '';
+    document.getElementById('f_phone').value = r.phone || '';
+    document.getElementById('f_address').value = r.address || '';
+    document.getElementById('f_plate').value = '';
+    document.getElementById('f_expiryDate').value = '';
+    document.getElementById('f_note').value = r.note || '';
+    selectInsType(r.insType || '強制+任意');
+    document.getElementById('deleteBtn').classList.add('hidden');
+    switchTab('form');
+    showToast('📑 已帶入客戶資料，請填寫新車牌/保單與到期日！');
+    setTimeout(() => document.getElementById('f_plate').focus(), 180);
   }
 
   function addOneYear() {
@@ -712,11 +786,11 @@
       name,
       idNumber: document.getElementById('f_idNumber').value.trim().toUpperCase(),
       birthday: document.getElementById('f_birthday').value,
+      phone: document.getElementById('f_phone').value.trim(),
       address: document.getElementById('f_address').value.trim(),
       plate: document.getElementById('f_plate').value.trim().toUpperCase(),
       insType: selectedInsType,
       expiryDate,
-      phone: document.getElementById('f_phone').value.trim(),
       note: document.getElementById('f_note').value.trim(),
       doneYear: document.getElementById('f_doneYear').value
     };
